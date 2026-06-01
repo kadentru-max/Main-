@@ -66,3 +66,102 @@ export function applicableCategories(shapes: Shape[]): string[] {
   const set = new Set<Shape>(shapes);
   return TAXONOMY.filter((c) => c.shapes.some((s) => set.has(s))).map((c) => c.id);
 }
+
+/** The four resolution statuses an edge can carry. */
+export type Status = 'unresolved' | 'covered' | 'dismissed' | 'backstop';
+
+/** The LOCKED set of valid resolution statuses. */
+export const VALID_STATUS: Status[] = ['unresolved', 'covered', 'dismissed', 'backstop'];
+
+/** A SPEC requirement; `shapes` is an optional authored override of classification. */
+export interface Requirement {
+  id: string;
+  text: string;
+  shapes?: Shape[];
+}
+
+/** A proposed or resolved edge for a requirement/category pair. */
+export interface Edge {
+  requirement_id: string;
+  category: string;
+  status: Status;
+  resolution: string | null;
+  reason: string | null;
+  probe: string;
+}
+
+/** An author resolution merged onto a proposed edge. */
+export interface Resolution {
+  requirement_id: string;
+  category: string;
+  status: Status;
+  resolution?: string | null;
+  reason?: string | null;
+}
+
+/** A coverage report: the merged edge items plus rollup counts. */
+export interface CoverageReport {
+  items: Edge[];
+  coverage: { applicable: number; resolved: number; unresolved: number };
+}
+
+/**
+ * Propose candidate edges for a requirement. Uses authored `shapes` when
+ * present, else classifies from prose. Every proposed edge starts unresolved.
+ */
+export function proposeEdges(requirement: Requirement): Edge[] {
+  const shapes = (requirement.shapes && requirement.shapes.length)
+    ? requirement.shapes
+    : classifyShape(requirement.text);
+  return applicableCategories(shapes).map((catId): Edge => {
+    const cat = TAXONOMY.find((c) => c.id === catId);
+    return {
+      requirement_id: requirement.id,
+      category: catId,
+      status: 'unresolved',
+      resolution: null,
+      reason: null,
+      probe: cat ? cat.probe : '',
+    };
+  });
+}
+
+/**
+ * Validate a resolution: rejects an unknown status and a dismissal without a
+ * non-empty reason (EP-04). Returns true on success.
+ */
+export function validateResolution(r: Resolution): true {
+  if (!VALID_STATUS.includes(r.status)) {
+    throw new Error(`invalid status "${r.status}" for ${r.requirement_id}::${r.category}`);
+  }
+  if (r.status === 'dismissed' && !(r.reason && String(r.reason).trim())) {
+    throw new Error(`dismissed requires a reason (${r.requirement_id}::${r.category})`);
+  }
+  return true;
+}
+
+/**
+ * Merge author resolutions onto proposed edges and roll up coverage counts.
+ * `resolved` = covered + dismissed + backstop. Throws on any invalid resolution.
+ */
+export function analyzeCoverage(requirements: Requirement[], resolutions: Resolution[] = []): CoverageReport {
+  const key = (r: { requirement_id: string; category: string }): string => `${r.requirement_id}::${r.category}`;
+  const resMap = new Map<string, Resolution>();
+  for (const r of resolutions) {
+    validateResolution(r);
+    resMap.set(key(r), r);
+  }
+  const items: Edge[] = [];
+  for (const req of requirements) {
+    for (const edge of proposeEdges(req)) {
+      const o = resMap.get(key(edge));
+      items.push(o
+        ? { ...edge, status: o.status, resolution: o.resolution ?? null, reason: o.reason ?? null }
+        : edge);
+    }
+  }
+  const isResolved = (s: Status): boolean => s === 'covered' || s === 'dismissed' || s === 'backstop';
+  const resolved = items.filter((i) => isResolved(i.status)).length;
+  const unresolved = items.filter((i) => i.status === 'unresolved').length;
+  return { items, coverage: { applicable: items.length, resolved, unresolved } };
+}

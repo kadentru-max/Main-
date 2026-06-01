@@ -60,3 +60,58 @@ describe('edge-probe: TAXONOMY + applicableCategories', () => {
     assert.deepEqual(ep.applicableCategories([]), []);
   });
 });
+
+describe('edge-probe: proposeEdges', () => {
+  test('rounding requirement proposes boundary + precision, all unresolved', () => {
+    const edges = ep.proposeEdges({ id: 'R1', text: 'Round a number to N decimal places' });
+    assert.deepEqual(edges.map((e) => e.category).sort(), ['boundary', 'precision']);
+    for (const e of edges) {
+      assert.equal(e.requirement_id, 'R1');
+      assert.equal(e.status, 'unresolved');
+      assert.equal(e.resolution, null);
+      assert.equal(e.reason, null);
+      assert.equal(typeof e.probe, 'string');
+    }
+  });
+  test('authored shapes override prose classification', () => {
+    const edges = ep.proposeEdges({ id: 'R9', text: 'opaque label', shapes: ['collection'] });
+    assert.deepEqual(edges.map((e) => e.category).sort(), ['adjacency', 'empty', 'ordering']);
+  });
+});
+
+describe('edge-probe: validateResolution', () => {
+  test('rejects an unknown status', () => {
+    assert.throws(() => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'maybe' }),
+      /invalid status/i);
+  });
+  test('rejects dismissed without a reason', () => {
+    assert.throws(() => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'dismissed', reason: '' }),
+      /dismissed requires a reason/i);
+  });
+  test('accepts dismissed with a reason', () => {
+    assert.equal(ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'dismissed', reason: 'bounded enum' }), true);
+  });
+});
+
+describe('edge-probe: analyzeCoverage', () => {
+  const reqs = [{ id: 'R1', text: 'Merge a list of overlapping intervals' }];
+  test('with no resolutions, every applicable edge is unresolved', () => {
+    const rep = ep.analyzeCoverage(reqs, []);
+    assert.deepEqual(rep.coverage, { applicable: 3, resolved: 0, unresolved: 3 });
+  });
+  test('merges a covered resolution and counts it resolved', () => {
+    const rep = ep.analyzeCoverage(reqs, [
+      { requirement_id: 'R1', category: 'adjacency', status: 'covered', resolution: 'AC#6: touching intervals merge' },
+    ]);
+    const adj = rep.items.find((i) => i.category === 'adjacency');
+    assert.equal(adj.status, 'covered');
+    assert.equal(adj.resolution, 'AC#6: touching intervals merge');
+    assert.equal(rep.coverage.resolved, 1);
+    assert.equal(rep.coverage.unresolved, 2);
+  });
+  test('throws if a resolution is invalid (dismissed w/o reason)', () => {
+    assert.throws(() => ep.analyzeCoverage(reqs, [
+      { requirement_id: 'R1', category: 'empty', status: 'dismissed' },
+    ]), /dismissed requires a reason/i);
+  });
+});
