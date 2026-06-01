@@ -380,6 +380,8 @@ If "Run discuss-phase first":
 ```bash
 AI_SPEC_FILE=$(ls "${PHASE_DIR}"/*-AI-SPEC.md 2>/dev/null | head -1)
 AI_PHASE_CFG=$(gsd_run query config-get workflow.ai_integration_phase 2>/dev/null || echo "true")
+SPEC_FILE=$(ls "${PHASE_DIR}"/*-SPEC.md 2>/dev/null | grep -Ev -- '-(AI|UI)-SPEC\.md$' | head -1)
+SPEC_PATH="${SPEC_FILE}"
 ```
 
 **Skip if `AI_PHASE_CFG` is `false`.**
@@ -412,19 +414,6 @@ If "Continue": Proceed. (Non-blocking — planner will note AI-SPEC is absent.)
 FRAMEWORK_LINE=$(grep "Selected Framework:" "${AI_SPEC_FILE}" | head -1)
 ```
 Pass `ai_spec_path` and `framework_line` to planner in step 7 so it can reference the AI design contract.
-
-## 4.6. Resolve phase SPEC
-
-Resolve the plain phase SPEC (carries the `## Edge Coverage` section). Always runs — non-blocking if absent.
-
-```bash
-SPEC_FILE=$(ls "${PHASE_DIR}"/*-SPEC.md 2>/dev/null | grep -Ev -- '-(AI|UI)-SPEC\.md$' | head -1)
-SPEC_PATH="${SPEC_FILE}"
-```
-
-If `SPEC_PATH` is non-empty: the planner will receive it in `<files_to_read>` and must lift every `covered`/`backstop` edge from its `## Edge Coverage` section into `must_haves.truths`.
-
-If `SPEC_PATH` is empty: the planner notes the phase SPEC is absent and proceeds without edge lifting.
 
 ## 5. Handle Research
 
@@ -1008,6 +997,7 @@ Every task MUST include these fields — they are NOT optional:
 - [ ] Waves assigned for parallel execution
 - [ ] must_haves derived from phase goal
 - [ ] Every PLAN.md includes an "Artifacts this phase produces" section listing symbols created by this phase (decorators, classes, functions, CLI flags, struct/dataclass fields, new file paths)
+- [ ] Every SPEC ## Edge Coverage covered/backstop edge is represented in a plan's must_haves (no silent drops)
 </quality_gate>
 ```
 
