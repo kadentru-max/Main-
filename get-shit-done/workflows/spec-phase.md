@@ -186,9 +186,45 @@ If gate passes (ambiguity ≤ 0.20 AND all minimums met):
 
 ## Step 5: (covered inline — ambiguity scoring is per-round)
 
+## Step 5.5: Edge-Completeness Probe
+
+Run AFTER the ambiguity gate passes (you probe edges of clear requirements, not vague
+ones). Reference: @~/.claude/get-shit-done/references/edge-probe.md.
+
+For each Requirement gathered so far:
+1. Classify its shape and raise only applicable edge categories (relevance filter — see
+   the taxonomy in the reference). Reuse any edges the Round-4 Failure Analyst already
+   surfaced as pre-`covered`.
+2. For each raised category, propose a CONCRETE candidate edge (not "consider
+   boundaries" — e.g. "R2 merges intervals; what about `[[1,2],[2,3]]` that only touch?").
+3. Resolve each with the user (AskUserQuestion; text mode → numbered list):
+   - **Specify it** → write a new pass/fail line into Acceptance Criteria AND mark the
+     edge `covered`.
+   - **Dismiss (reason)** → mark `dismissed` with a required non-empty reason.
+   - **Backstop with a test** → mark `backstop`; note "held-out edge test" for plan-phase.
+   - **Defer** → leave `unresolved`.
+
+**Soft gate (after resolving):**
+- All applicable edges resolved → proceed to Step 6.
+- Any `unresolved` → AskUserQuestion:
+  - header: "Edge Coverage"
+  - question: "[N] edge(s) are unresolved: [list]. What do you want to do?"
+  - options: "Resolve now" (loop back) / "Write SPEC.md anyway — flag unresolved" /
+    "Keep probing"
+  - On "anyway": write SPEC.md with those rows marked `⚠ Edge unresolved — planner must
+    treat as assumption`.
+
+**`--auto` mode:** auto-`covered` where a defensible acceptance criterion can be written;
+otherwise auto-`backstop` (never auto-dismiss — a wrong dismissal is the exact silent
+failure being eliminated). Log: `[auto] edge coverage: C covered, B backstop, U unresolved`.
+
+Populate the `## Edge Coverage` section of SPEC.md from the resolved edges.
+
 ## Step 6: Generate SPEC.md
 
 Use the SPEC.md template from @~/.claude/get-shit-done/templates/spec.md.
+
+- Populate the **Edge Coverage** section from Step 5.5 (covered/dismissed/backstop/unresolved rows).
 
 **Requirements for every requirement entry:**
 - One specific, testable statement
@@ -248,6 +284,7 @@ Next: /gsd:discuss-phase {X}
 - Do NOT ask about HOW to implement — that is discuss-phase territory
 - Scout the codebase BEFORE the first question — grounded questions only
 - Max 2–3 questions per round — do not frontload all questions at once
+- Step 5.5 edge probe runs after the ambiguity gate; dismissals require a reason; --auto never auto-dismisses
 </critical_rules>
 
 <success_criteria>
@@ -259,4 +296,5 @@ Next: /gsd:discuss-phase {X}
 - Acceptance criteria are pass/fail checkboxes
 - SPEC.md committed atomically (when commit_docs is true)
 - User directed to /gsd:discuss-phase as next step
+- Edge-completeness probe run; Edge Coverage section populated; unresolved edges flagged as assumptions
 </success_criteria>
