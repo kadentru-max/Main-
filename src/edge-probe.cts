@@ -110,7 +110,7 @@ export interface CoverageReport {
  * present, else classifies from prose. Every proposed edge starts unresolved.
  */
 export function proposeEdges(requirement: Requirement): Edge[] {
-  const shapes = (requirement.shapes && requirement.shapes.length)
+  const shapes = Array.isArray(requirement.shapes)
     ? requirement.shapes
     : classifyShape(requirement.text);
   return applicableCategories(shapes).map((catId): Edge => {
@@ -137,6 +137,9 @@ export function validateResolution(r: Resolution): true {
   if (r.status === 'dismissed' && !(r.reason && String(r.reason).trim())) {
     throw new Error(`dismissed requires a reason (${r.requirement_id}::${r.category})`);
   }
+  if (r.status === 'covered' && !(r.resolution && String(r.resolution).trim())) {
+    throw new Error(`covered requires a resolution (${r.requirement_id}::${r.category})`);
+  }
   return true;
 }
 
@@ -149,6 +152,9 @@ export function analyzeCoverage(requirements: Requirement[], resolutions: Resolu
   const resMap = new Map<string, Resolution>();
   for (const r of resolutions) {
     validateResolution(r);
+    if (resMap.has(key(r))) {
+      throw new Error(`duplicate resolution for ${key(r)}`);
+    }
     resMap.set(key(r), r);
   }
   const items: Edge[] = [];
