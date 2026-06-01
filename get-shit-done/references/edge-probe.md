@@ -148,3 +148,101 @@ that only *touch* — does the spec say they merge? Resolving it `covered` write
 assertion, and the verifier can then enforce it. This worked-example block is kept
 byte-for-byte (parsed-JSON) identical to its fixture by `edge-probe-docs-fixtures.test.cjs`,
 so the doc and the reference implementation cannot silently drift.
+
+## Worked example (round-half-even)
+
+Given a requirement to round floating-point values using the banker's-rounding (half-even)
+rule, the requirement classifies as `numeric-range`, which raises `boundary` and `precision`
+(but not `adjacency`/`empty`/`ordering`/`encoding`/`idempotency`/`concurrency`):
+
+```json edge-probe:01-round-half-even/expected-coverage.json
+{
+  "items": [
+    { "requirement_id": "R1", "category": "boundary", "status": "unresolved", "resolution": null, "reason": null, "probe": "What happens exactly at each min/max/threshold — and one step either side?" },
+    { "requirement_id": "R1", "category": "precision", "status": "unresolved", "resolution": null, "reason": null, "probe": "Where can precision loss or overflow occur, and what is the contract?" }
+  ],
+  "coverage": { "applicable": 2, "resolved": 0, "unresolved": 2 }
+}
+```
+
+The `precision` row surfaces the canonical defect for this requirement: IEEE 754 floating-point
+arithmetic rounds 2.5 to 2 (not 3) under half-even — the probe asks whether the spec
+states that contract explicitly, so the verifier can enforce it.
+
+## Worked example (truncate-graphemes)
+
+Given a requirement to truncate a string to N grapheme clusters (not bytes or code points),
+the requirement classifies as `text`, which raises `empty` and `encoding`:
+
+```json edge-probe:03-truncate-graphemes/expected-coverage.json
+{
+  "items": [
+    { "requirement_id": "R1", "category": "empty", "status": "unresolved", "resolution": null, "reason": null, "probe": "What is the result for empty, single-element, or null input?" },
+    { "requirement_id": "R1", "category": "encoding", "status": "unresolved", "resolution": null, "reason": null, "probe": "Whose definition of length/equality applies — bytes, code points, grapheme clusters, or normalized form?" }
+  ],
+  "coverage": { "applicable": 2, "resolved": 0, "unresolved": 2 }
+}
+```
+
+The `encoding` row is the load-bearing one: a requirement that says "truncate to 10
+characters" is ambiguous — the spec must state whether "character" means bytes, UTF-16
+code units, Unicode code points, or grapheme clusters (emoji sequences are 1 grapheme,
+multiple code points).
+
+## Worked example (money-rounding)
+
+Given a requirement to round monetary amounts to two decimal places, the requirement
+classifies as `numeric-range`, which raises `boundary` and `precision`:
+
+```json edge-probe:04-money-rounding/expected-coverage.json
+{
+  "items": [
+    { "requirement_id": "R1", "category": "boundary", "status": "unresolved", "resolution": null, "reason": null, "probe": "What happens exactly at each min/max/threshold — and one step either side?" },
+    { "requirement_id": "R1", "category": "precision", "status": "unresolved", "resolution": null, "reason": null, "probe": "Where can precision loss or overflow occur, and what is the contract?" }
+  ],
+  "coverage": { "applicable": 2, "resolved": 0, "unresolved": 2 }
+}
+```
+
+The `boundary` row asks what the minimum and maximum representable values are (negative
+amounts? fractional cents?). The `precision` row asks whether IEEE 754 binary rounding
+can produce `$0.30000000000000004` — the spec must commit to a representation.
+
+## Worked example (list-dedupe)
+
+Given a requirement to deduplicate a list of items, the requirement classifies as
+`collection`, which raises `adjacency`, `empty`, and `ordering`:
+
+```json edge-probe:05-list-dedupe/expected-coverage.json
+{
+  "items": [
+    { "requirement_id": "R1", "category": "adjacency", "status": "unresolved", "resolution": null, "reason": null, "probe": "When two things are exactly equal or just touch, do they merge, collide, or separate?" },
+    { "requirement_id": "R1", "category": "empty", "status": "unresolved", "resolution": null, "reason": null, "probe": "What is the result for empty, single-element, or null input?" },
+    { "requirement_id": "R1", "category": "ordering", "status": "unresolved", "resolution": null, "reason": null, "probe": "When elements compare equal, is output order specified and stable?" }
+  ],
+  "coverage": { "applicable": 3, "resolved": 0, "unresolved": 3 }
+}
+```
+
+The `ordering` row is the non-obvious one: dedupe removes duplicates, but which copy is
+kept — first occurrence, last, or implementation-defined? The spec must commit.
+
+## Worked example (resolved-mixed)
+
+The same merge-intervals requirement after a resolution session where `adjacency` was
+resolved `covered`, `ordering` was dismissed, and `empty` was left unresolved:
+
+```json edge-probe:06-resolved-mixed/expected-coverage.json
+{
+  "items": [
+    { "requirement_id": "R1", "category": "adjacency", "status": "covered", "resolution": "AC#6: touching intervals merge", "reason": null, "probe": "When two things are exactly equal or just touch, do they merge, collide, or separate?" },
+    { "requirement_id": "R1", "category": "empty", "status": "unresolved", "resolution": null, "reason": null, "probe": "What is the result for empty, single-element, or null input?" },
+    { "requirement_id": "R1", "category": "ordering", "status": "dismissed", "resolution": null, "reason": "output is canonically sorted; no tie possible", "probe": "When elements compare equal, is output order specified and stable?" }
+  ],
+  "coverage": { "applicable": 3, "resolved": 2, "unresolved": 1 }
+}
+```
+
+`coverage.resolved` is 2 (adjacency=covered + ordering=dismissed); `unresolved` is 1
+(empty). The soft gate raises on this example because one applicable edge remains
+unresolved — the author must either specify, dismiss, or backstop it before writing the SPEC.

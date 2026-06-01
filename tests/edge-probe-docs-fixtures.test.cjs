@@ -19,8 +19,10 @@ const docPath = path.join(__dirname, '..', 'get-shit-done', 'references', 'edge-
 const fixturesRoot = path.join(__dirname, '..', 'get-shit-done', 'references', 'edge-probe-fixtures');
 
 // Extract fenced blocks tagged ```json edge-probe:<dir>/<file> from the doc, keyed by ref.
+// The \n? before the closing fence allows blocks whose closing fence has no preceding newline
+// (fixes the silent-skip bug where a trailing-fence-with-no-newline was not matched).
 function taggedJsonBlocks(md) {
-  const re = /```json edge-probe:([^\n]+)\n([\s\S]*?)\n```/g;
+  const re = /```json edge-probe:([^\n]+)\n([\s\S]*?)\n?```/g;
   const out = {};
   let m;
   while ((m = re.exec(md))) out[m[1].trim()] = m[2];
@@ -32,11 +34,19 @@ describe('edge-probe doc/fixture sync', () => {
     assert.ok(fs.existsSync(docPath), `${docPath} must exist`);
   });
 
-  test('doc embeds at least one tagged fixture block', () => {
+  test('doc embeds tagged fixture blocks for every expected-coverage.json fixture (count-equality)', () => {
     const md = fs.readFileSync(docPath, 'utf8');
     const blocks = taggedJsonBlocks(md);
-    assert.ok(Object.keys(blocks).length >= 1,
-      'edge-probe.md must embed >=1 ```json edge-probe:<dir>/<file> worked-example block');
+    // Count the expected-coverage.json files under the fixtures root (one per fixture dir).
+    const expectedCount = fs.readdirSync(fixturesRoot, { withFileTypes: true })
+      .filter(e => e.isDirectory())
+      .filter(dir => fs.existsSync(path.join(fixturesRoot, dir.name, 'expected-coverage.json')))
+      .length;
+    assert.strictEqual(
+      Object.keys(blocks).length,
+      expectedCount,
+      `edge-probe.md must embed exactly ${expectedCount} tagged blocks (one per fixture expected-coverage.json)`
+    );
   });
 
   test('every tagged doc block parses and deepEquals its fixture file', () => {
