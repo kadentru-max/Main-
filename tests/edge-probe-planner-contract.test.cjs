@@ -24,28 +24,25 @@ function readPrompt() {
 }
 
 // Extract the planner <files_to_read> block that contains {UI_SPEC_PATH}
-// (the one at ~line 890-912, inside the planning_context markdown block)
+// There are multiple <files_to_read> blocks in plan-phase.md; we need the one
+// at ~line 890-912 inside the planning_context markdown block.
 function extractPlannerFilesBlock(content) {
-  // Find the files_to_read block that contains UI_SPEC_PATH
-  const start = content.indexOf('<files_to_read>');
-  if (start === -1) return '';
-  // Find the matching </files_to_read>
-  const end = content.indexOf('</files_to_read>', start);
-  if (end === -1) return '';
-  const block = content.slice(start, end + '</files_to_read>'.length);
-  // Confirm this is the planner block (contains UI_SPEC_PATH)
-  if (!block.includes('{UI_SPEC_PATH}')) {
-    // Try subsequent occurrences
-    const start2 = content.indexOf('<files_to_read>', end);
-    if (start2 === -1) return block;
-    const end2 = content.indexOf('</files_to_read>', start2);
-    if (end2 === -1) return block;
-    return content.slice(start2, end2 + '</files_to_read>'.length);
+  let pos = 0;
+  while (true) {
+    const start = content.indexOf('<files_to_read>', pos);
+    if (start === -1) return '';
+    const end = content.indexOf('</files_to_read>', start);
+    if (end === -1) return '';
+    const block = content.slice(start, end + '</files_to_read>'.length);
+    if (block.includes('{UI_SPEC_PATH}')) {
+      return block;
+    }
+    pos = end + 1;
   }
-  return block;
 }
 
-// Extract the planner <quality_gate> block
+// Extract the planner <quality_gate> block (the last one in plan-phase.md,
+// inside the planner prompt template)
 function extractQualityGateBlock(content) {
   const start = content.lastIndexOf('<quality_gate>');
   if (start === -1) return '';
@@ -55,14 +52,17 @@ function extractQualityGateBlock(content) {
 }
 
 // Test A (RR-01): plan-phase.md resolves a phase *-SPEC.md into SPEC_FILE/SPEC_PATH
+// Uses new RegExp to correctly match literal $ and ( characters in bash snippets.
 // This MUST FAIL before the RR-01 fix (no SPEC_PATH resolution exists today)
 test('RR-01: plan-phase.md resolves phase *-SPEC.md (excluding AI/UI variants) into SPEC_FILE/SPEC_PATH', () => {
   const content = readPlanPhase();
 
-  // Assert the canonical SPEC_FILE resolution form is present
+  // Assert the canonical SPEC_FILE resolution form is present.
+  // new RegExp used so that \$ and \( are treated as literal dollar-sign and open-paren
+  // (JS regex literals interpret \$ as end-anchor and \( as group open).
   assert.match(
     content,
-    /SPEC_FILE=\$\(ls "\$\{PHASE_DIR\}"\/\*-SPEC\.md/,
+    new RegExp('SPEC_FILE=\\$\\(ls "\\$\\{PHASE_DIR\\}"[/][*]-SPEC\\.md'),
     'plan-phase.md must resolve SPEC_FILE using ls "${PHASE_DIR}"/*-SPEC.md pattern'
   );
 
@@ -70,7 +70,7 @@ test('RR-01: plan-phase.md resolves phase *-SPEC.md (excluding AI/UI variants) i
   const filesBlock = extractPlannerFilesBlock(content);
   assert.match(
     filesBlock,
-    /\{SPEC_PATH\}/,
+    /[{]SPEC_PATH[}]/,
     'The planner <files_to_read> block (containing {UI_SPEC_PATH}) must also contain {SPEC_PATH}'
   );
 });
@@ -83,7 +83,7 @@ test('RR-01: {SPEC_PATH} entry in files_to_read is labelled with Edge Coverage',
 
   assert.match(
     filesBlock,
-    /\{SPEC_PATH\}[^\n]*Edge Coverage/,
+    /[{]SPEC_PATH[}][^\n]*Edge Coverage/,
     '{SPEC_PATH} entry in planner files_to_read must be labelled as carrying the ## Edge Coverage section'
   );
 });
