@@ -191,6 +191,50 @@ If gate passes (ambiguity ≤ 0.20 AND all minimums met):
 Run AFTER the ambiguity gate passes (you probe edges of clear requirements, not vague
 ones). Reference: @~/.claude/get-shit-done/references/edge-probe.md.
 
+**Runtime coverage compute — resolve and invoke edge-probe.cjs:**
+
+```bash
+# Resolve the compiled edge-probe.cjs against the GSD install dir via RUNTIME_DIR (#448)
+# — NOT the consuming project's git root — falling back to git toplevel / $HOME/.claude.
+# Mirrors the ui-safety-gate.cjs resolution idiom at autonomous.md:290 / plan-phase.md:631.
+_GSD_RT="${RUNTIME_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+EDGE_PROBE_JS=$(for _c in \
+  "$_GSD_RT/get-shit-done/bin/lib/edge-probe.cjs" \
+  "$_GSD_RT/bin/lib/edge-probe.cjs" \
+  "$_GSD_RT/.claude/bin/lib/edge-probe.cjs" \
+  "$HOME/.claude/get-shit-done/bin/lib/edge-probe.cjs" \
+  "$HOME/.claude/bin/lib/edge-probe.cjs"; do
+  [ -f "$_c" ] && { echo "$_c"; break; }
+done)
+
+# Graceful degradation — never silent skip (RR-04).
+if [ -z "$EDGE_PROBE_JS" ]; then
+  # Attempt to build the artifact and re-resolve.
+  npm run build:lib 2>/dev/null && \
+  EDGE_PROBE_JS=$(for _c in \
+    "$_GSD_RT/get-shit-done/bin/lib/edge-probe.cjs" \
+    "$_GSD_RT/bin/lib/edge-probe.cjs" \
+    "$_GSD_RT/.claude/bin/lib/edge-probe.cjs" \
+    "$HOME/.claude/get-shit-done/bin/lib/edge-probe.cjs" \
+    "$HOME/.claude/bin/lib/edge-probe.cjs"; do
+    [ -f "$_c" ] && { echo "$_c"; break; }
+  done)
+  if [ -z "$EDGE_PROBE_JS" ]; then
+    echo "ERROR: edge-probe.cjs not found and build unavailable — run \`npm run build:lib\`" >&2
+    exit 1
+  fi
+fi
+
+# Write gathered Requirements to a temp JSON and invoke the canonical coverage compute.
+REQS_JSON=$(mktemp /tmp/edge-probe-reqs-XXXXXX.json)
+# Write requirements array to $REQS_JSON (one JSON object per requirement: {id, text, shapes?})
+# Then invoke the compiled engine — it computes which categories apply per requirement.
+node "$EDGE_PROBE_JS" "$REQS_JSON"
+# Parse the returned JSON coverage report as the canonical taxonomy compute (not LLM re-derivation).
+# The covered/backstop/dismissed/unresolved rows from this output drive the resolution loop below.
+rm -f "$REQS_JSON"
+```
+
 For each Requirement gathered so far:
 1. Classify its shape and raise only applicable edge categories (relevance filter — see
    the taxonomy in the reference). Reuse any edges the Round-4 Failure Analyst already
