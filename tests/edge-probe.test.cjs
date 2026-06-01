@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 const BUILT_SCRIPT = path.join(__dirname, '..', 'get-shit-done', 'bin', 'lib', 'edge-probe.cjs');
 const ep = require(BUILT_SCRIPT);
@@ -138,6 +138,46 @@ describe('edge-probe: CLI (built artifact)', () => {
       status = error.status;
     }
     assert.equal(status, 2);
+  });
+});
+
+describe('edge-probe: CLI JSON.parse error handling (RR-10)', () => {
+  test('invalid requirements JSON exits with status 2 (handled error, not uncaught throw)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-probe-rr10-'));
+    const badJson = path.join(dir, 'bad-req.json');
+    fs.writeFileSync(badJson, 'not valid json {{{');
+    try {
+      const r = spawnSync(process.execPath, [BUILT_SCRIPT, badJson], { stdio: 'pipe' });
+      assert.equal(r.status, 2);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  test('invalid resolutions JSON exits with status 2 (handled error, not uncaught throw)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-probe-rr10-'));
+    const goodReq = path.join(dir, 'req.json');
+    const badRes = path.join(dir, 'bad-res.json');
+    fs.writeFileSync(goodReq, JSON.stringify([{ id: 'R1', text: 'Round a number to N decimal places' }]));
+    fs.writeFileSync(badRes, 'not valid json {{{');
+    try {
+      const r = spawnSync(process.execPath, [BUILT_SCRIPT, goodReq, badRes], { stdio: 'pipe' });
+      assert.equal(r.status, 2);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  test('valid requirements file exits 0 and stdout is parseable JSON', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-probe-rr10-'));
+    const reqPath = path.join(dir, 'req.json');
+    fs.writeFileSync(reqPath, JSON.stringify([{ id: 'R1', text: 'Round a number to N decimal places' }]));
+    try {
+      const r = spawnSync(process.execPath, [BUILT_SCRIPT, reqPath], { stdio: 'pipe', encoding: 'utf8' });
+      assert.equal(r.status, 0);
+      const rep = JSON.parse(r.stdout);
+      assert.deepEqual(rep.coverage, { applicable: 2, resolved: 0, unresolved: 2 });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
