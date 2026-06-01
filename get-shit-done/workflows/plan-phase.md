@@ -413,6 +413,19 @@ FRAMEWORK_LINE=$(grep "Selected Framework:" "${AI_SPEC_FILE}" | head -1)
 ```
 Pass `ai_spec_path` and `framework_line` to planner in step 7 so it can reference the AI design contract.
 
+## 4.6. Resolve phase SPEC
+
+Resolve the plain phase SPEC (carries the `## Edge Coverage` section). Always runs — non-blocking if absent.
+
+```bash
+SPEC_FILE=$(ls "${PHASE_DIR}"/*-SPEC.md 2>/dev/null | grep -Ev -- '-(AI|UI)-SPEC\.md$' | head -1)
+SPEC_PATH="${SPEC_FILE}"
+```
+
+If `SPEC_PATH` is non-empty: the planner will receive it in `<files_to_read>` and must lift every `covered`/`backstop` edge from its `## Edge Coverage` section into `must_haves.truths`.
+
+If `SPEC_PATH` is empty: the planner notes the phase SPEC is absent and proceeds without edge lifting.
+
 ## 5. Handle Research
 
 **Skip if:** `--gaps` flag or `--skip-research` flag or `--reviews` flag.
@@ -898,6 +911,7 @@ Planner prompt:
 - {uat_path} (UAT Gaps - if --gaps)
 - {reviews_path} (Cross-AI Review Feedback - if --reviews)
 - {UI_SPEC_PATH} (UI Design Contract — visual/interaction specs, if exists)
+- {SPEC_PATH} (Phase SPEC — carries the ## Edge Coverage section to lift covered/backstop edges from, if exists)
 - {SPIKE_FINDINGS_PATH} (Spike Findings — validated patterns, constraints, landmines from experiments, if exists)
 - {SKETCH_FINDINGS_PATH} (Sketch Findings — validated design decisions, CSS patterns, visual direction, if exists)
 - {API_SURFACE_PATH} (API Surface — HINT ONLY, if intel.enabled; see <intel_surface_hint> below)
