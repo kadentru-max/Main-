@@ -140,3 +140,20 @@ describe('edge-probe: CLI (built artifact)', () => {
     assert.equal(status, 2);
   });
 });
+
+describe('edge-probe: golden fixtures', () => {
+  const root = path.join(__dirname, '..', 'get-shit-done', 'references', 'edge-probe-fixtures');
+  const fixtures = fs.readdirSync(root).filter((d) =>
+    fs.statSync(path.join(root, d)).isDirectory());
+  assert.ok(fixtures.length >= 6, 'expected at least 6 fixtures');
+  for (const name of fixtures) {
+    test(`fixture ${name} matches its golden coverage`, () => {
+      const dir = path.join(root, name);
+      const reqs = JSON.parse(fs.readFileSync(path.join(dir, 'requirements.json'), 'utf8'));
+      const resPath = path.join(dir, 'resolutions.json');
+      const res = fs.existsSync(resPath) ? JSON.parse(fs.readFileSync(resPath, 'utf8')) : [];
+      const expected = JSON.parse(fs.readFileSync(path.join(dir, 'expected-coverage.json'), 'utf8'));
+      assert.deepEqual(ep.analyzeCoverage(reqs, res), expected);
+    });
+  }
+});
