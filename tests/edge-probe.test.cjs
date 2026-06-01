@@ -11,8 +11,12 @@ process.env.GSD_TEST_MODE = '1';
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 
-const ep = require(path.join(__dirname, '..', 'get-shit-done', 'bin', 'lib', 'edge-probe.cjs'));
+const BUILT_SCRIPT = path.join(__dirname, '..', 'get-shit-done', 'bin', 'lib', 'edge-probe.cjs');
+const ep = require(BUILT_SCRIPT);
 
 describe('edge-probe: classifyShape', () => {
   test('detects numeric-range from rounding/threshold cues', () => {
@@ -113,5 +117,26 @@ describe('edge-probe: analyzeCoverage', () => {
     assert.throws(() => ep.analyzeCoverage(reqs, [
       { requirement_id: 'R1', category: 'empty', status: 'dismissed' },
     ]), /dismissed requires a reason/i);
+  });
+});
+
+describe('edge-probe: CLI (built artifact)', () => {
+  test('reads a requirements file and prints a coverage report as JSON', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-probe-'));
+    const reqPath = path.join(dir, 'requirements.json');
+    fs.writeFileSync(reqPath, JSON.stringify([{ id: 'R1', text: 'Round a number to N decimal places' }]));
+    const out = execFileSync('node', [BUILT_SCRIPT, reqPath], { encoding: 'utf8' });
+    const rep = JSON.parse(out);
+    assert.deepEqual(rep.coverage, { applicable: 2, resolved: 0, unresolved: 2 });
+  });
+  test('with no args exits with status 2 (assert on exit code, not stderr prose)', () => {
+    let status;
+    try {
+      execFileSync('node', [BUILT_SCRIPT], { stdio: 'pipe' });
+      status = 0;
+    } catch (error) {
+      status = error.status;
+    }
+    assert.equal(status, 2);
   });
 });

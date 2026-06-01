@@ -165,3 +165,43 @@ export function analyzeCoverage(requirements: Requirement[], resolutions: Resolu
   const unresolved = items.filter((i) => i.status === 'unresolved').length;
   return { items, coverage: { applicable: items.length, resolved, unresolved } };
 }
+
+/*
+ * CLI entry (EP-06 invokable surface): `edge-probe.cjs <requirements.json> [resolutions.json]`.
+ *
+ * The build (tsconfig.build.json) sets `"types": []` to keep this source portable and free
+ * of an `@types/node` dependency, so the Node/CommonJS globals are declared locally with the
+ * minimal surface this block uses. (The pure exported core above touches no Node globals.)
+ */
+declare const process: {
+  argv: string[];
+  stdout: { write(s: string): void };
+  stderr: { write(s: string): void };
+  exit(code: number): never;
+};
+declare const require: ((id: string) => unknown) & { main?: unknown };
+declare const module: unknown;
+
+/**
+ * Reads and parses the requirements file (and optional resolutions file), runs
+ * `analyzeCoverage`, and writes the report as pretty JSON + newline to stdout. With no
+ * requirements path, writes the usage line to stderr and exits 2. The `--auto` resolution
+ * policy is spec-phase glue (Step 5.5, Plan 03); the script's job is the coverage compute.
+ * Guarded by `require.main === module` so it runs only when the compiled `.cjs` is executed
+ * directly, never on import.
+ */
+if (require.main === module) {
+  const fs = require('node:fs') as { readFileSync(p: string, enc: 'utf8'): string };
+  const reqPath: string | undefined = process.argv[2];
+  const resPath: string | undefined = process.argv[3];
+  if (!reqPath) {
+    process.stderr.write('usage: edge-probe.cjs <requirements.json> [resolutions.json]\n');
+    process.exit(2);
+  }
+  const requirements = JSON.parse(fs.readFileSync(reqPath, 'utf8')) as Requirement[];
+  const resolutions = resPath
+    ? (JSON.parse(fs.readFileSync(resPath, 'utf8')) as Resolution[])
+    : [];
+  const report = analyzeCoverage(requirements, resolutions);
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+}
