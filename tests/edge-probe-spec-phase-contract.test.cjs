@@ -65,6 +65,39 @@ test('RR-11: spec-phase Step 5.5 resolves edge-probe.cjs via path-fallback loop'
   );
 });
 
+// Test C (RR-11 FUNCTION — the assertion that catches "decorative bash"):
+// Token presence is not enough. The invocation is a no-op unless $REQS_JSON is actually
+// POPULATED before the engine runs (the original block only mktemp'd it + left a comment,
+// so the CLI parsed an empty file). Assert the block (a) writes $REQS_JSON via a redirect,
+// (b) does so BEFORE the node invocation, and (c) guards against an empty/invalid file.
+test('RR-11 function: Step 5.5 writes $REQS_JSON before invoking, and guards against empty input', () => {
+  const content = readSpecPhase();
+  const block = extractStep55Block(content);
+  assert.ok(block.length > 0, 'Step 5.5 block must be extractable from spec-phase.md');
+
+  // (a) A redirect that writes the requirements into $REQS_JSON (e.g. `cat > "$REQS_JSON"`).
+  const writeIdx = block.search(/>\s*"\$REQS_JSON"/);
+  assert.ok(
+    writeIdx !== -1,
+    'Step 5.5 must WRITE requirements into $REQS_JSON (a redirect like `cat > "$REQS_JSON"`), not just mktemp it — an empty file makes the probe a silent no-op'
+  );
+
+  // (b) The write must precede the node invocation of the engine.
+  const invokeIdx = block.search(/node\s+["$].*[Ee][Dd][Gg][Ee][-_][Pp][Rr][Oo][Bb][Ee]/);
+  assert.ok(invokeIdx !== -1, 'Step 5.5 must invoke the engine via node');
+  assert.ok(
+    writeIdx < invokeIdx,
+    'Step 5.5 must populate $REQS_JSON BEFORE invoking edge-probe.cjs (write precedes the node call)'
+  );
+
+  // (c) A guard that refuses to run on an empty/invalid requirements array.
+  assert.match(
+    block,
+    /Array\.isArray|empty\/invalid|empty or invalid|REQS_JSON[^\n]*empty/i,
+    'Step 5.5 must guard against an empty/invalid $REQS_JSON before invoking (fail loud, not silent no-op)'
+  );
+});
+
 // Test B (RR-11): Step 5.5 has an explicit not-found branch — build:lib or error token.
 // MUST FAIL before the RR-04 wire (no not-found handling today).
 test('RR-11: spec-phase Step 5.5 has an explicit not-found branch (build:lib or blocking error)', () => {

@@ -380,8 +380,6 @@ If "Run discuss-phase first":
 ```bash
 AI_SPEC_FILE=$(ls "${PHASE_DIR}"/*-AI-SPEC.md 2>/dev/null | head -1)
 AI_PHASE_CFG=$(gsd_run query config-get workflow.ai_integration_phase 2>/dev/null || echo "true")
-SPEC_FILE=$(ls "${PHASE_DIR}"/*-SPEC.md 2>/dev/null | grep -Ev -- '-(AI|UI)-SPEC\.md$' | head -1)
-SPEC_PATH="${SPEC_FILE}"
 ```
 
 **Skip if `AI_PHASE_CFG` is `false`.**
@@ -773,6 +771,14 @@ PATTERNS_PATH=$(_gsd_field "$INIT" patterns_path)
 # Detect spike/sketch findings skills (project-local)
 SPIKE_FINDINGS_PATH=$(ls ./.claude/skills/spike-findings-*/SKILL.md 2>/dev/null | head -1 || true)
 SKETCH_FINDINGS_PATH=$(ls ./.claude/skills/sketch-findings-*/SKILL.md 2>/dev/null | head -1 || true)
+
+# Resolve the phase SPEC (carries the ## Edge Coverage section the planner lifts covered/
+# backstop edges from). UNCONDITIONAL — must NOT live in §4.5 Check AI-SPEC, which is skipped
+# on non-AI phases; gating it there silently starves the planner of the SPEC (#550 review).
+# Glob the plain phase SPEC, excluding the -AI-SPEC.md / -UI-SPEC.md variants.
+PHASE_DIR_FOR_SPEC=$(_gsd_field "$INIT" phase_dir)
+SPEC_FILE=$(ls "${PHASE_DIR_FOR_SPEC}"/*-SPEC.md 2>/dev/null | grep -Ev -- '-(AI|UI)-SPEC\.md$' | head -1)
+SPEC_PATH="${SPEC_FILE}"
 ```
 
 ## 7.5. Verify Nyquist Artifacts

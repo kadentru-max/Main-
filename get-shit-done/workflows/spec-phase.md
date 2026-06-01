@@ -225,13 +225,26 @@ if [ -z "$EDGE_PROBE_JS" ]; then
   fi
 fi
 
-# Write gathered Requirements to a temp JSON and invoke the canonical coverage compute.
-REQS_JSON=$(mktemp /tmp/edge-probe-reqs-XXXXXX.json)
-# Write requirements array to $REQS_JSON (one JSON object per requirement: {id, text, shapes?})
-# Then invoke the compiled engine — it computes which categories apply per requirement.
-node "$EDGE_PROBE_JS" "$REQS_JSON"
-# Parse the returned JSON coverage report as the canonical taxonomy compute (not LLM re-derivation).
-# The covered/backstop/dismissed/unresolved rows from this output drive the resolution loop below.
+# Write the Requirements gathered in THIS spec session to a temp JSON, then invoke the
+# canonical coverage compute. Populate the heredoc from the SPEC's Requirements — one object
+# per requirement: {"id","text","shapes"?}. This is the load-bearing step: an empty file makes
+# the probe a no-op, so the guard below fails loud rather than silently skipping (RR-04).
+REQS_JSON=$(mktemp "${TMPDIR:-/tmp}/edge-probe-reqs-XXXXXX.json")
+cat > "$REQS_JSON" <<'JSON'
+[
+  { "id": "R1", "text": "<replace: requirement text from the SPEC>" }
+]
+JSON
+# Guard — never invoke on an empty/invalid array (would otherwise exit 2 under the CLI's
+# JSON-parse handling and yield no coverage).
+if ! node -e 'const a=require(process.argv[1]);if(!Array.isArray(a)||a.length===0)process.exit(1)' "$REQS_JSON" 2>/dev/null; then
+  echo "ERROR: edge-probe requirements JSON is empty/invalid — populate \$REQS_JSON from the SPEC Requirements before Step 5.5 runs." >&2
+  exit 1
+fi
+# Invoke the compiled engine and CAPTURE its report — it computes which categories apply per
+# requirement. The covered/backstop/dismissed/unresolved rows in $COVERAGE drive the
+# resolution loop below (canonical taxonomy compute, NOT LLM re-derivation from prose).
+COVERAGE=$(node "$EDGE_PROBE_JS" "$REQS_JSON")
 rm -f "$REQS_JSON"
 ```
 
