@@ -141,6 +141,68 @@ describe('edge-probe: CLI (built artifact)', () => {
   });
 });
 
+describe('edge-probe: proposeEdges — empty-shapes override (RR-06)', () => {
+  test('shapes: [] returns zero edges (explicit empty-shapes override)', () => {
+    const edges = ep.proposeEdges({ id: 'R1', text: 'merge intervals', shapes: [] });
+    assert.deepEqual(edges, []);
+  });
+  test('absent shapes key classifies from prose (no override)', () => {
+    const edges = ep.proposeEdges({ id: 'R1', text: 'merge intervals' });
+    assert.ok(edges.length > 0, 'should classify collection edges from prose');
+  });
+  test('shapes: [collection] overrides prose and proposes collection categories', () => {
+    const edges = ep.proposeEdges({ id: 'R9', text: 'opaque text with no cues', shapes: ['collection'] });
+    assert.deepEqual(edges.map((e) => e.category).sort(), ['adjacency', 'empty', 'ordering']);
+  });
+});
+
+describe('edge-probe: validateResolution — covered-needs-resolution (RR-07)', () => {
+  test('rejects covered with empty resolution string', () => {
+    assert.throws(
+      () => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'covered', resolution: '' }),
+      /covered requires a resolution/i,
+    );
+  });
+  test('rejects covered with whitespace-only resolution', () => {
+    assert.throws(
+      () => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'covered', resolution: '   ' }),
+      /covered requires a resolution/i,
+    );
+  });
+  test('rejects covered with missing resolution', () => {
+    assert.throws(
+      () => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'covered' }),
+      /covered requires a resolution/i,
+    );
+  });
+  test('accepts covered with a non-empty resolution', () => {
+    assert.equal(
+      ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'covered', resolution: 'AC#3: boundary tested in suite' }),
+      true,
+    );
+  });
+});
+
+describe('edge-probe: analyzeCoverage — duplicate rejection (RR-09)', () => {
+  const reqs = [{ id: 'R1', text: 'Merge a list of overlapping intervals' }];
+  test('rejects duplicate (requirement_id, category) resolution', () => {
+    assert.throws(
+      () => ep.analyzeCoverage(reqs, [
+        { requirement_id: 'R1', category: 'adjacency', status: 'covered', resolution: 'AC#1' },
+        { requirement_id: 'R1', category: 'adjacency', status: 'covered', resolution: 'AC#2' },
+      ]),
+      /duplicate resolution/i,
+    );
+  });
+  test('distinct pairs still analyze without throwing', () => {
+    // mirrors fixture 06-resolved-mixed
+    assert.doesNotThrow(() => ep.analyzeCoverage(reqs, [
+      { requirement_id: 'R1', category: 'adjacency', status: 'covered', resolution: 'AC#6: touching intervals merge' },
+      { requirement_id: 'R1', category: 'ordering', status: 'dismissed', resolution: null, reason: 'output is canonically sorted; no tie possible' },
+    ]));
+  });
+});
+
 describe('edge-probe: golden fixtures', () => {
   const root = path.join(__dirname, '..', 'get-shit-done', 'references', 'edge-probe-fixtures');
   const fixtures = fs.readdirSync(root).filter((d) =>
