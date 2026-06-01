@@ -204,10 +204,24 @@ if (require.main === module) {
     process.stderr.write('usage: edge-probe.cjs <requirements.json> [resolutions.json]\n');
     process.exit(2);
   }
-  const requirements = JSON.parse(fs.readFileSync(reqPath, 'utf8')) as Requirement[];
-  const resolutions = resPath
-    ? (JSON.parse(fs.readFileSync(resPath, 'utf8')) as Resolution[])
-    : [];
+  let requirements: Requirement[];
+  try {
+    requirements = JSON.parse(fs.readFileSync(reqPath, 'utf8')) as Requirement[];
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    process.stderr.write('error: cannot parse JSON from ' + reqPath + ': ' + msg + '\n');
+    process.exit(2);
+  }
+  let resolutions: Resolution[] = [];
+  if (resPath) {
+    try {
+      resolutions = JSON.parse(fs.readFileSync(resPath, 'utf8')) as Resolution[];
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      process.stderr.write('error: cannot parse JSON from ' + resPath + ': ' + msg + '\n');
+      process.exit(2);
+    }
+  }
   const report = analyzeCoverage(requirements, resolutions);
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 }

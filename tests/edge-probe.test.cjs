@@ -150,7 +150,7 @@ describe('edge-probe: CLI JSON.parse error handling (RR-10)', () => {
       const r = spawnSync(process.execPath, [BUILT_SCRIPT, badJson], { stdio: 'pipe' });
       assert.equal(r.status, 2);
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
   test('invalid resolutions JSON exits with status 2 (handled error, not uncaught throw)', () => {
@@ -163,7 +163,7 @@ describe('edge-probe: CLI JSON.parse error handling (RR-10)', () => {
       const r = spawnSync(process.execPath, [BUILT_SCRIPT, goodReq, badRes], { stdio: 'pipe' });
       assert.equal(r.status, 2);
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
   test('valid requirements file exits 0 and stdout is parseable JSON', () => {
@@ -176,7 +176,7 @@ describe('edge-probe: CLI JSON.parse error handling (RR-10)', () => {
       const rep = JSON.parse(r.stdout);
       assert.deepEqual(rep.coverage, { applicable: 2, resolved: 0, unresolved: 2 });
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });
