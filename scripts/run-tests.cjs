@@ -38,8 +38,15 @@ const SUITES = ['all', 'unit', 'integration', 'install', 'security', 'slow'];
 // modules migrate into src/.
 function ensureBuiltArtifacts() {
   const root = join(__dirname, '..');
-  const sentinel = join(root, 'get-shit-done', 'bin', 'lib', 'semver-compare.cjs');
-  if (existsSync(sentinel)) return;
+  // Check each expected built artifact individually (per-artifact sentinel — RR-08).
+  // Build if ANY is missing so that adding edge-probe.cjs (or any future src/*.cts module)
+  // to the artifact set does not require a separate sentinel change.
+  const expectedArtifacts = [
+    join(root, 'get-shit-done', 'bin', 'lib', 'semver-compare.cjs'),
+    join(root, 'get-shit-done', 'bin', 'lib', 'edge-probe.cjs'),
+  ];
+  const anyMissing = expectedArtifacts.some(p => !existsSync(p));
+  if (!anyMissing) return;
   const tscBin = require.resolve('typescript/bin/tsc');
   execFileSync(process.execPath, [tscBin, '-p', join(root, 'tsconfig.build.json')], {
     cwd: root,

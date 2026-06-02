@@ -50,7 +50,9 @@ const GRACE = 60;
 // Bumped from 1800 → 1810 in #3707 to absorb the startup orphan-sweep
 // block added to execute-phase.md (+2 lines: one comment + one bash command).
 // XL ceiling kept at 1810 (actualMax=1810, plan-phase; slack=0 ≤ GRACE=60).
-const XL_BUDGET = 1810;
+// Bumped 1810 → 1820 in #550: plan-phase.md gains the §7 SPEC_PATH resolution +
+// {SPEC_PATH} files_to_read entry + the covered/backstop↔must_haves quality_gate item.
+const XL_BUDGET = 1820;
 // LARGE ceiling lowered from 1500 → 1236 (actualMax=1176, docs-update; #597 ratchet-down).
 const LARGE_BUDGET = 1236;
 // DEFAULT ceiling lowered from 1000 → 870 (actualMax=810, settings-advanced; #597 ratchet-down).
