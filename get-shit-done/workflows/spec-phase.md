@@ -207,20 +207,25 @@ EDGE_PROBE_JS=$(for _c in \
   [ -f "$_c" ] && { echo "$_c"; break; }
 done)
 
-# Graceful degradation — never silent skip (RR-04).
+# Graceful degradation — never silent skip (RR-04). Build ONLY when $_GSD_RT is a verified
+# GSD source checkout (has tsconfig.build.json + src/edge-probe.cts), and pin npm to it with
+# --prefix so we never trigger the CONSUMING project's own build:lib (its cwd package scripts:
+# codegen/migrations/writes) during a spec workflow. Real installs ship the compiled .cjs via
+# prepublishOnly, so this build path only matters in a GSD dev checkout (review High).
 if [ -z "$EDGE_PROBE_JS" ]; then
-  # Attempt to build the artifact and re-resolve.
-  npm run build:lib 2>/dev/null && \
-  EDGE_PROBE_JS=$(for _c in \
-    "$_GSD_RT/get-shit-done/bin/lib/edge-probe.cjs" \
-    "$_GSD_RT/bin/lib/edge-probe.cjs" \
-    "$_GSD_RT/.claude/bin/lib/edge-probe.cjs" \
-    "$HOME/.claude/get-shit-done/bin/lib/edge-probe.cjs" \
-    "$HOME/.claude/bin/lib/edge-probe.cjs"; do
-    [ -f "$_c" ] && { echo "$_c"; break; }
-  done)
+  if [ -f "$_GSD_RT/tsconfig.build.json" ] && [ -f "$_GSD_RT/src/edge-probe.cts" ]; then
+    npm --prefix "$_GSD_RT" run build:lib 2>/dev/null || true
+    EDGE_PROBE_JS=$(for _c in \
+      "$_GSD_RT/get-shit-done/bin/lib/edge-probe.cjs" \
+      "$_GSD_RT/bin/lib/edge-probe.cjs" \
+      "$_GSD_RT/.claude/bin/lib/edge-probe.cjs" \
+      "$HOME/.claude/get-shit-done/bin/lib/edge-probe.cjs" \
+      "$HOME/.claude/bin/lib/edge-probe.cjs"; do
+      [ -f "$_c" ] && { echo "$_c"; break; }
+    done)
+  fi
   if [ -z "$EDGE_PROBE_JS" ]; then
-    echo "ERROR: edge-probe.cjs not found and build unavailable — run \`npm run build:lib\`" >&2
+    echo "ERROR: edge-probe.cjs not found — reinstall GSD or run \`npm run build:lib\` in your GSD checkout." >&2
     exit 1
   fi
 fi
@@ -235,10 +240,11 @@ cat > "$REQS_JSON" <<'JSON'
   { "id": "R1", "text": "<replace: requirement text from the SPEC>" }
 ]
 JSON
-# Guard — never invoke on an empty/invalid array (would otherwise exit 2 under the CLI's
-# JSON-parse handling and yield no coverage).
-if ! node -e 'const a=require(process.argv[1]);if(!Array.isArray(a)||a.length===0)process.exit(1)' "$REQS_JSON" 2>/dev/null; then
-  echo "ERROR: edge-probe requirements JSON is empty/invalid — populate \$REQS_JSON from the SPEC Requirements before Step 5.5 runs." >&2
+# Guard — never invoke on an empty/invalid array, OR one still holding the heredoc
+# `<replace: …>` placeholder (a forgotten substitution would otherwise yield a
+# meaningful-looking but bogus coverage report). Fail loud, not silent no-op.
+if ! node -e 'const a=require(process.argv[1]);if(!Array.isArray(a)||a.length===0)process.exit(1);if(a.some(r=>typeof r.text!=="string"||!r.text.trim()||r.text.includes("<replace:")))process.exit(1)' "$REQS_JSON" 2>/dev/null; then
+  echo "ERROR: edge-probe requirements JSON is empty/invalid or still holds the <replace: …> placeholder — populate \$REQS_JSON from the SPEC Requirements before Step 5.5 runs." >&2
   exit 1
 fi
 # Invoke the compiled engine and CAPTURE its report — it computes which categories apply per

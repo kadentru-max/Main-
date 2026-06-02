@@ -14,6 +14,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { cleanup } = require('./helpers.cjs');
 
 const BUILT_SCRIPT = path.join(__dirname, '..', 'get-shit-done', 'bin', 'lib', 'edge-probe.cjs');
 const ep = require(BUILT_SCRIPT);
@@ -150,7 +151,7 @@ describe('edge-probe: CLI JSON.parse error handling (RR-10)', () => {
       const r = spawnSync(process.execPath, [BUILT_SCRIPT, badJson], { stdio: 'pipe' });
       assert.equal(r.status, 2);
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      cleanup(dir);
     }
   });
   test('invalid resolutions JSON exits with status 2 (handled error, not uncaught throw)', () => {
@@ -163,7 +164,7 @@ describe('edge-probe: CLI JSON.parse error handling (RR-10)', () => {
       const r = spawnSync(process.execPath, [BUILT_SCRIPT, goodReq, badRes], { stdio: 'pipe' });
       assert.equal(r.status, 2);
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      cleanup(dir);
     }
   });
   test('valid requirements file exits 0 and stdout is parseable JSON', () => {
@@ -176,7 +177,7 @@ describe('edge-probe: CLI JSON.parse error handling (RR-10)', () => {
       const rep = JSON.parse(r.stdout);
       assert.deepEqual(rep.coverage, { applicable: 2, resolved: 0, unresolved: 2 });
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      cleanup(dir);
     }
   });
 });
@@ -218,6 +219,33 @@ describe('edge-probe: validateResolution — covered-needs-resolution (RR-07)', 
   test('accepts covered with a non-empty resolution', () => {
     assert.equal(
       ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'covered', resolution: 'AC#3: boundary tested in suite' }),
+      true,
+    );
+  });
+});
+
+describe('edge-probe: validateResolution — backstop-needs-resolution (RR-07 follow-up)', () => {
+  test('rejects backstop with empty resolution string', () => {
+    assert.throws(
+      () => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'backstop', resolution: '' }),
+      /backstop requires a resolution/i,
+    );
+  });
+  test('rejects backstop with whitespace-only resolution', () => {
+    assert.throws(
+      () => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'backstop', resolution: '   ' }),
+      /backstop requires a resolution/i,
+    );
+  });
+  test('rejects backstop with missing resolution', () => {
+    assert.throws(
+      () => ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'backstop' }),
+      /backstop requires a resolution/i,
+    );
+  });
+  test('accepts backstop with a non-empty resolution note', () => {
+    assert.equal(
+      ep.validateResolution({ requirement_id: 'R1', category: 'boundary', status: 'backstop', resolution: 'held-out: covered by integration fuzz suite' }),
       true,
     );
   });

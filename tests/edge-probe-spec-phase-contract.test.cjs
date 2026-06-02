@@ -114,3 +114,40 @@ test('RR-11: spec-phase Step 5.5 has an explicit not-found branch (build:lib or 
     'Step 5.5 must have an explicit not-found branch (build:lib attempt or clear blocking error)'
   );
 });
+
+// Test D (review High): the build fallback must NEVER run the CONSUMING project's package
+// scripts. Every executable `build:lib` invocation must be pinned to the GSD dir with
+// `npm --prefix`, and the build must be gated behind a verified GSD source checkout. A bare
+// `npm run build:lib` (no --prefix) uses cwd — which, under the git-toplevel fallback, is the
+// consumer repo — and would execute its codegen/migrations during a spec workflow.
+test('review High: Step 5.5 build:lib is --prefix-pinned to the GSD dir and gated on a source checkout', () => {
+  const content = readSpecPhase();
+  const block = extractStep55Block(content);
+  assert.ok(block.length > 0, 'Step 5.5 block must be extractable from spec-phase.md');
+
+  // Collect lines that actually INVOKE npm (trimmed start === "npm"), excluding echo/comment
+  // mentions (e.g. the error message that quotes `npm run build:lib` for the user).
+  const buildInvocations = block
+    .split('\n')
+    .filter((l) => l.trim().startsWith('npm') && l.includes('build:lib'));
+
+  assert.ok(
+    buildInvocations.length > 0,
+    'Step 5.5 must contain at least one npm build:lib invocation (the dev-checkout fallback)'
+  );
+  for (const line of buildInvocations) {
+    assert.match(
+      line,
+      /npm\s+--prefix\s+"?\$?\{?_?GSD_RT/,
+      `build:lib must be pinned with \`npm --prefix "$_GSD_RT"\` so it never runs the consuming project's scripts — offending line: ${line.trim()}`
+    );
+  }
+
+  // The build must be gated behind a verified GSD source checkout (tsconfig.build.json present),
+  // so it cannot fire inside a plain consumer repo where the artifact merely happens to be absent.
+  assert.match(
+    block,
+    /tsconfig\.build\.json/,
+    'Step 5.5 must gate the build behind a GSD source checkout (e.g. test -f "$_GSD_RT/tsconfig.build.json")'
+  );
+});

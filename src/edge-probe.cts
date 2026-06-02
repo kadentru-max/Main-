@@ -127,8 +127,9 @@ export function proposeEdges(requirement: Requirement): Edge[] {
 }
 
 /**
- * Validate a resolution: rejects an unknown status and a dismissal without a
- * non-empty reason (EP-04). Returns true on success.
+ * Validate a resolution: rejects an unknown status, a dismissal without a non-empty
+ * reason (EP-04), and a covered/backstop without non-empty resolution text — both must
+ * carry a criterion/note for plan-phase to lift. Returns true on success.
  */
 export function validateResolution(r: Resolution): true {
   if (!VALID_STATUS.includes(r.status)) {
@@ -139,6 +140,9 @@ export function validateResolution(r: Resolution): true {
   }
   if (r.status === 'covered' && !(r.resolution && String(r.resolution).trim())) {
     throw new Error(`covered requires a resolution (${r.requirement_id}::${r.category})`);
+  }
+  if (r.status === 'backstop' && !(r.resolution && String(r.resolution).trim())) {
+    throw new Error(`backstop requires a resolution note (${r.requirement_id}::${r.category})`);
   }
   return true;
 }
