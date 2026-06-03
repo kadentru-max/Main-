@@ -1,0 +1,112 @@
+:root {
+  --bg: #1e1f22;
+  --panel: #2a2b2f;
+  --line: #3a3b40;
+  --text: #e6e6e6;
+  --muted: #9aa0a6;
+  --accent: #10a37f;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+#app {
+  display: flex;
+  height: 100vh;
+}
+
+#assistant {
+  width: 420px;
+  min-width: 320px;
+  border-right: 1px solid var(--line);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+#chatpane { flex: 1; }
+#chatpane.hidden { display: none; }
+
+webview { width: 100%; height: 100%; border: 0; }
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.actions { display: flex; gap: 6px; }
+
+button {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+
+.lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+textarea, input {
+  width: 100%;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.status {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+}
+.status.busy { color: var(--accent); }
+.status.error { color: #ff6b6b; }
+
+.shot { border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: var(--panel); }
+.shot img { max-width: 100%; display: block; border-radius: 4px; }
+
+.answer {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  min-height: 80px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.answer pre { background: #16171a; padding: 8px; border-radius: 4px; overflow-x: auto; }
+.answer code { font-family: ui-monospace, monospace; }
+
+.settings {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hidden { display: none; }

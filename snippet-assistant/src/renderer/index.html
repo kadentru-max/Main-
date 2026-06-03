@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+    />
+    <title>Snippet Assistant</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <section id="assistant">
+        <header class="bar">
+          <strong>Snippet Assistant</strong>
+          <div class="actions">
+            <button id="snipBtn" title="Or use your hotkey">📸 Snip</button>
+            <button id="toggleChat" class="ghost">Hide ChatGPT</button>
+            <button id="settingsBtn" class="ghost">⚙</button>
+          </div>
+        </header>
+
+        <div id="status" class="status">Press your hotkey, or click “Snip”, to capture a region.</div>
+
+        <div id="shot" class="shot hidden">
+          <img id="shotImg" alt="captured snippet" />
+        </div>
+
+        <label class="lbl" for="promptBox">Prompt</label>
+        <textarea id="promptBox" rows="3"></textarea>
+        <button id="askBtn" disabled>Ask ChatGPT</button>
+
+        <label class="lbl">Answer</label>
+        <div id="answer" class="answer">—</div>
+        <button id="copyBtn" class="ghost" disabled>Copy answer</button>
+
+        <div id="settings" class="settings hidden">
+          <label class="lbl" for="hotkeyInput">Global hotkey (e.g. Control+Shift+S)</label>
+          <input id="hotkeyInput" type="text" />
+          <label class="lbl" for="tmplInput">Default prompt template</label>
+          <textarea id="tmplInput" rows="3"></textarea>
+          <button id="saveSettings">Save settings</button>
+        </div>
+      </section>
+
+      <section id="chatpane">
+        <webview
+          id="cgpt"
+          src="https://chatgpt.com"
+          partition="persist:chatgpt"
+          allowpopups
+        ></webview>
+      </section>
+    </div>
+
+    <script src="../../node_modules/marked/marked.min.js"></script>
+    <script src="renderer.js"></script>
+  </body>
+</html>
